@@ -1,6 +1,8 @@
 using System.Collections;
 using UnityEngine;
+using System;
 
+[Obsolete("Данный класс устарел.")]
 public class PlayerController : MonoBehaviour
 {
     public float playerSpeed = 150f;
