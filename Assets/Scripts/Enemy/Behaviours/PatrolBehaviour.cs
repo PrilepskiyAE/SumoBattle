@@ -43,10 +43,10 @@ public sealed class PatrolBehaviour : EnemyBehaviour
             return false;
         }
 
-        // Индекс мог стать недействительным после изменения массива.
+       
         currentPointIndex %= patrolPoints.Length;
 
-        // Пропускаем пустые или уничтоженные точки.
+        
         for (int i = 0; i < patrolPoints.Length; i++)
         {
             Transform candidate = patrolPoints[currentPointIndex];

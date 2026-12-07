@@ -1,11 +1,9 @@
 using UnityEngine;
 
 [RequireComponent(typeof(Rigidbody))]
-[RequireComponent(typeof(EnemyBehaviour))]
 [DisallowMultipleComponent]
 public class Enemy : MonoBehaviour
 {
-    
     [Header("Behaviour")]
     [SerializeField] private EnemyBehaviour initialBehaviour;
 
@@ -16,54 +14,135 @@ public class Enemy : MonoBehaviour
     private EnemyBehaviour currentBehaviour;
     private Transform target;
 
+    private EnemyPool ownerPool;
+    private bool isSpawned;
+    private bool isInitialized;
 
     private void Awake()
     {
-        enemyRb = GetComponent<Rigidbody>();
+        Initialize();
+    }
 
-        
-        if (currentBehaviour == null)
+    private void Initialize()
+    {
+        if (isInitialized)
         {
-            currentBehaviour = initialBehaviour;
+            return;
         }
 
-  
-         GameObject playerObject = GameObject.FindGameObjectWithTag("Player");
+        enemyRb = GetComponent<Rigidbody>();
 
-            if (playerObject != null)
-            {
-                target = playerObject.transform;
-            }
-            else
-            {
-                Debug.LogWarning(
-                    $"[{nameof(Enemy)}] Активный игрок с тегом Player не найден.",
-                    this
-                );
-            }
-        
+        if (initialBehaviour == null)
+        {
+            initialBehaviour = GetComponent<EnemyBehaviour>();
+        }
+
+        currentBehaviour = initialBehaviour;
+        isInitialized = true;
+    }
+
+    internal void Spawn(
+        EnemyPool pool,
+        Vector3 position,
+        Quaternion rotation,
+        Transform newTarget)
+    {
+        Initialize();
+
+        ownerPool = pool;
+        target = newTarget;
+        currentBehaviour = initialBehaviour;
+
+        transform.SetPositionAndRotation(position, rotation);
+        enemyRb.position = position;
+        enemyRb.rotation = rotation;
+
+        ResetVelocity();
+
+        isSpawned = true;
+        gameObject.SetActive(true);
+
+        enemyRb.WakeUp();
     }
 
     private void FixedUpdate()
     {
-        if (enemyRb.position.y < destroyBelowY)
+        if (!isSpawned || enemyRb.position.y < destroyBelowY)
         {
             return;
         }
 
-        if (currentBehaviour == null)
+        if (currentBehaviour != null)
         {
-            return;
+            currentBehaviour.Execute(enemyRb, target);
         }
-
-        currentBehaviour.Execute(enemyRb, target);
     }
 
     private void Update()
     {
-        if (transform.position.y < destroyBelowY)
+        if (isSpawned && transform.position.y < destroyBelowY)
         {
-            Destroy(gameObject);
+            Despawn();
+        }
+    }
+
+    public void Despawn()
+    {
+        if (!isSpawned)
+        {
+            return;
+        }
+
+        if (ownerPool != null)
+        {
+            ownerPool.Release(this);
+        }
+        else
+        {
+            PrepareForPool();
+        }
+    }
+
+    internal void PrepareForPool()
+    {
+
+        isSpawned = false;
+        target = null;
+
+        ResetVelocity();
+
+        gameObject.SetActive(false);
+    }
+
+    private void ResetVelocity()
+    {
+        if (enemyRb == null || enemyRb.isKinematic)
+        {
+            return;
+        }
+
+#if UNITY_6000_0_OR_NEWER
+        enemyRb.linearVelocity = Vector3.zero;
+#else
+        enemyRb.velocity = Vector3.zero;
+#endif
+
+        enemyRb.angularVelocity = Vector3.zero;
+    }
+
+    private void OnDisable()
+    {
+        if (isSpawned)
+        {
+            Despawn();
+        }
+    }
+
+    private void OnDestroy()
+    {
+        if (ownerPool != null)
+        {
+            ownerPool.Forget(this);
         }
     }
 
@@ -71,6 +150,7 @@ public class Enemy : MonoBehaviour
     {
         currentBehaviour = behaviour;
     }
+
     public void SetTarget(Transform newTarget)
     {
         target = newTarget;
