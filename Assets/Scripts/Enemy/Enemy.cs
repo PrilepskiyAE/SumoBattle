@@ -1,12 +1,11 @@
 using UnityEngine;
 
 [RequireComponent(typeof(Rigidbody))]
+[RequireComponent(typeof(EnemyBehaviour))]
 [DisallowMultipleComponent]
 public class Enemy : MonoBehaviour
 {
-    [Header("Target")]
-    [SerializeField] private Transform target;
-
+    
     [Header("Behaviour")]
     [SerializeField] private EnemyBehaviour initialBehaviour;
 
@@ -15,26 +14,34 @@ public class Enemy : MonoBehaviour
 
     private Rigidbody enemyRb;
     private EnemyBehaviour currentBehaviour;
+    private Transform target;
 
-    public Transform Target => target;
-    public EnemyBehaviour CurrentBehaviour => currentBehaviour;
 
     private void Awake()
     {
         enemyRb = GetComponent<Rigidbody>();
 
+        
         if (currentBehaviour == null)
         {
             currentBehaviour = initialBehaviour;
         }
 
-        if (currentBehaviour == null)
-        {
-            Debug.LogWarning(
-                $"[{nameof(Enemy)}] Начальная стратегия не назначена.",
-                this
-            );
-        }
+  
+         GameObject playerObject = GameObject.FindGameObjectWithTag("Player");
+
+            if (playerObject != null)
+            {
+                target = playerObject.transform;
+            }
+            else
+            {
+                Debug.LogWarning(
+                    $"[{nameof(Enemy)}] Активный игрок с тегом Player не найден.",
+                    this
+                );
+            }
+        
     }
 
     private void FixedUpdate()
